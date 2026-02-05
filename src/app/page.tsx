@@ -1,61 +1,60 @@
 "use client";
 
 import { ApiKeyCheck } from "@/components/ApiKeyCheck";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSession, signIn, signOut } from "next-auth/react";
+import Image from "next/image";
 
 // Cloudinary image URLs (using the ones you provided)
 const CLOUDINARY_IMAGES = {
-  // First image (normal state)
   defaultChat: "https://res-console.cloudinary.com/dmewqhzxz/thumbnails/v1/image/upload/v1770226718/dmVjdGVlenlfdmVjdG9yLW1hbmdhLWFuaW1lLXBpcmF0ZS1qYXBhbi1jaGFyYWN0ZXItY3V0ZS1jYXJ0b29uXzI0MTA0OTQ4X3gzMmg4YQ==/drilldown",
-  // Second image (hover state)
   hoverChat: "https://res-console.cloudinary.com/dmewqhzxz/thumbnails/v1/image/upload/v1770226718/dmVjdGVlenlfdmVjdG9yLW1hbmdhLWFuaW1lLXBpcmF0ZS1qYXBhbi1jaGFyYWN0ZXItY3V0ZS1jYXJ0b29uXzI0MTA0OTYxX2pjZzB6Yg==/drilldown",
-  // Anime background banner (similar to your GIF)
   banner: "https://media0.giphy.com/media/v1.Y2lkPTc5MGI3NjExaDlwajB0dXluNnlkaHhxMzVibTlpM3o5enRxYm15eHI3cW00cXA4byZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/fTn01fiFdTd5pL60ln/giphy.gif",
 };
 
-const KeyFilesSection = () => (
-  <div className="bg-gradient-to-br from-purple-900/20 to-pink-900/20 backdrop-blur-sm border border-white/10 rounded-2xl p-6 shadow-2xl shadow-purple-900/20">
-    <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-      <span className="text-3xl">⚙️</span> How Animeverse Works
-    </h2>
-    <ul className="space-y-4 text-gray-200">
-      {[
-        { icon: "🎬", text: "Browse thousands of anime with detailed information" },
-        { icon: "🔍", text: "Search by genre, popularity, or season" },
-        { icon: "💬", text: "Get personalized recommendations from AI" },
-        { icon: "⭐", text: "Track your watched anime and rate them" },
-        { icon: "🎮", text: "Discover new anime based on your preferences" },
-        { icon: "📱", text: "Beautiful, responsive design for all devices" },
-      ].map((item, index) => (
-        <li key={index} className="flex items-start gap-3 animate-fadeIn" style={{ animationDelay: `${index * 100}ms` }}>
-          <span className="text-xl mt-1">{item.icon}</span>
-          <span className="text-lg">{item.text}</span>
-        </li>
-      ))}
-    </ul>
-  </div>
-);
+// Create a stable array of particle data that won't change between renders
+const useParticles = (count: number) => {
+  return useMemo(() => {
+    return Array.from({ length: count }, (_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      top: Math.random() * 100,
+      animationDelay: Math.random() * 5,
+      animationDuration: 10 + Math.random() * 20,
+    }));
+  }, [count]);
+};
+// const particles = Array.from({ length: 20 }, (_, i) => ({
+//   id: i, // unique key
+//   left: Math.random() * 100,
+//   top: Math.random() * 100,
+//   animationDelay: Math.random() * 5,
+//   animationDuration: 10 + Math.random() * 20,
+// }));
 
 // Floating Chat Button Component
-const FloatingChatButton = () => {
+const FloatingChatButton = ({ isAuthenticated }: { isAuthenticated: boolean }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    // Show button after a short delay
     const timer = setTimeout(() => setIsVisible(true), 500);
     return () => clearTimeout(timer);
   }, []);
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (!isAuthenticated) {
+      e.preventDefault();
+      signIn("google");
+    }
+  };
+
   return (
     <div className={`fixed bottom-6 right-6 z-50 transition-all duration-500 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'}`}>
       <div className="relative group">
-        {/* Glow effect */}
-        <div className="absolute -inset-4" />
-        
-        {/* Chat button */}
         <a
-          href="/chat"
+          href={isAuthenticated ? "/chat" : "#"}
+          onClick={handleClick}
           className="relative block w-30 h-50 overflow-hidden"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
@@ -66,12 +65,10 @@ const FloatingChatButton = () => {
             className="w-full h-full object-cover"
           />
           
-          {/* Pulse animation */}
           <div className="absolute inset-0 border-4 border-transparent rounded-full animate-ping-slow" />
           
-          {/* Tooltip */}
           <div className="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-gray-900/90 backdrop-blur-sm text-white px-4 py-2 rounded-lg whitespace-nowrap text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none border border-purple-500/30 shadow-xl">
-            Chat with Anime AI
+            {isAuthenticated ? "Chat with Anime AI" : "Sign in to Chat"}
             <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1 w-2 h-2 bg-gray-900/90 rotate-45" />
           </div>
         </a>
@@ -80,8 +77,107 @@ const FloatingChatButton = () => {
   );
 };
 
+// User Profile Dropdown Component
+const UserProfileDropdown = ({ session }: { session: any }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-3 hover:bg-white/10 px-3 py-2 rounded-lg transition-colors"
+      >
+        {session.user?.image ? (
+          <Image
+            src={session.user.image}
+            alt={session.user.name || "User"}
+            width={40}
+            height={40}
+            className="rounded-full border-2 border-purple-500"
+          />
+        ) : (
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
+            <span className="text-lg">👤</span>
+          </div>
+        )}
+        <div className="text-left hidden md:block">
+          <p className="text-white font-medium">{session.user?.name}</p>
+          <p className="text-gray-400 text-sm">Anime Enthusiast</p>
+        </div>
+        <span className="text-gray-400">▼</span>
+      </button>
+
+      {isOpen && (
+        <>
+          <div 
+            className="fixed inset-0 z-40" 
+            onClick={() => setIsOpen(false)}
+          />
+          
+          <div className="absolute right-0 mt-2 w-64 bg-gray-900/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden">
+            <div className="p-4 border-b border-white/10">
+              <div className="flex items-center gap-3">
+                {session.user?.image ? (
+                  <Image
+                    src={session.user.image}
+                    alt={session.user.name || "User"}
+                    width={48}
+                    height={48}
+                    className="rounded-full border-2 border-purple-500"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 flex items-center justify-center">
+                    <span className="text-xl">👤</span>
+                  </div>
+                )}
+                <div>
+                  <p className="text-white font-bold">{session.user?.name}</p>
+                  <p className="text-gray-400 text-sm">{session.user?.email}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-2">
+              {[
+                { icon: "👤", label: "My Profile", href: "/profile" },
+                { icon: "📺", label: "My Watchlist", href: "/watchlist" },
+                { icon: "⭐", label: "My Reviews", href: "/reviews" },
+                { icon: "⚙️", label: "Settings", href: "/settings" },
+              ].map((item, index) => (
+                <a
+                  key={index}
+                  href={item.href}
+                  className="flex items-center gap-3 px-4 py-3 text-gray-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+                >
+                  <span className="text-xl">{item.icon}</span>
+                  <span>{item.label}</span>
+                </a>
+              ))}
+              
+              <div className="border-t border-white/10 mt-2 pt-2">
+                <button
+                  onClick={() => signOut()}
+                  className="flex items-center gap-3 w-full px-4 py-3 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
+                >
+                  <span className="text-xl">🚪</span>
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 export default function Home() {
   const [scrollY, setScrollY] = useState(0);
+  const { data: session, status } = useSession();
+  const isLoading = status === "loading";
+  
+  // Use stable particles data
+  const particles = useParticles(20);
 
   useEffect(() => {
     const handleScroll = () => setScrollY(window.scrollY);
@@ -103,25 +199,24 @@ export default function Home() {
             filter: 'brightness(0.4) saturate(1.5)',
           }}
         />
-        {/* Gradient overlays */}
         <div className="absolute inset-0 bg-gradient-to-b from-gray-900 via-purple-900/30 to-gray-900" />
         <div className="absolute inset-0 bg-gradient-to-r from-gray-900/50 via-transparent to-gray-900/50" />
         
-        {/* Animated particles */}
+        {/* Animated particles - using stable data */}
         <div className="absolute inset-0">
-          {[...Array(20)].map((_, i) => (
-            <div
-              key={i}
-              className="absolute w-1 h-1 bg-purple-500/30 rounded-full animate-float"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animationDelay: `${Math.random() * 5}s`,
-                animationDuration: `${10 + Math.random() * 20}s`,
-              }}
-            />
-          ))}
-        </div>
+  {particles.map((particle) => (
+    <div
+      key={particle.id} // ✅ key exists
+      className="absolute w-1 h-1 bg-purple-500/30 rounded-full animate-float"
+      style={{
+        left: `${particle.left}%`,
+        top: `${particle.top}%`,
+        animationDelay: `${particle.animationDelay}s`,
+        animationDuration: `${particle.animationDuration}s`,
+      }}
+    />
+  ))}
+</div>
       </div>
 
       <div className="relative z-10">
@@ -131,7 +226,6 @@ export default function Home() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="relative">
-                  {/* Animeverse Logo */}
                   <div className="flex items-center gap-3">
                     <div className="relative w-12 h-12">
                       <div className="absolute inset-0 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full animate-pulse-slow" />
@@ -159,9 +253,24 @@ export default function Home() {
               </nav>
 
               <div className="flex items-center gap-4">
-                <button className="px-6 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-medium hover:from-purple-700 hover:to-pink-700 transition-all hover:scale-105 shadow-lg hover:shadow-purple-500/30">
-                  Sign In
-                </button>
+                {isLoading ? (
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-pink-600 animate-pulse" />
+                    <span className="text-gray-400">Loading...</span>
+                  </div>
+                ) : session ? (
+                  <UserProfileDropdown session={session} />
+                ) : (
+                  <>
+                    <button
+                      onClick={() => signIn("google")}
+                      className="px-6 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-medium hover:from-purple-700 hover:to-pink-700 transition-all hover:scale-105 shadow-lg hover:shadow-purple-500/30 flex items-center gap-2"
+                    >
+                      <span className="text-xl">🔑</span>
+                      Sign In with Google
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -170,7 +279,6 @@ export default function Home() {
         <main className="container mx-auto px-6 py-12">
           {/* Hero Section */}
           <div className="text-center mb-16 relative">
-            
             <h1 className="text-6xl md:text-7xl font-bold mb-6">
               <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 bg-clip-text text-transparent animate-gradient">
                 Welcome to Animeverse
@@ -211,19 +319,34 @@ export default function Home() {
                 </div>
               </div>
               
-              <ApiKeyCheck>
+              {!session ? (
                 <div className="space-y-4">
-                  <a
-                    href="/chat"
-                    className="block w-full px-8 py-4 text-center bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold text-lg hover:from-purple-700 hover:to-pink-700 transition-all hover:scale-105 shadow-lg hover:shadow-purple-500/50"
+                  <button
+                    onClick={() => signIn("google")}
+                    className="w-full px-8 py-4 text-center bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold text-lg hover:from-purple-700 hover:to-pink-700 transition-all hover:scale-105 shadow-lg hover:shadow-purple-500/50 flex items-center justify-center gap-3"
                   >
-                    🎮 Launch Anime Chat
-                  </a>
+                    <span className="text-2xl">🔑</span>
+                    Sign In to Start Chatting
+                  </button>
                   <p className="text-gray-400 text-center text-sm">
-                    Powered by advanced AI • Real-time recommendations • 24/7 availability
+                    Sign in with Google to access the AI Assistant
                   </p>
                 </div>
-              </ApiKeyCheck>
+              ) : (
+                <ApiKeyCheck>
+                  <div className="space-y-4">
+                    <a
+                      href="/chat"
+                      className="block w-full px-8 py-4 text-center bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold text-lg hover:from-purple-700 hover:to-pink-700 transition-all hover:scale-105 shadow-lg hover:shadow-purple-500/50"
+                    >
+                      🎮 Launch Anime Chat
+                    </a>
+                    <p className="text-gray-400 text-center text-sm">
+                      Welcome back, {session.user?.name}! • 24/7 availability
+                    </p>
+                  </div>
+                </ApiKeyCheck>
+              )}
             </div>
 
             {/* Features Card */}
@@ -251,11 +374,6 @@ export default function Home() {
             </div>
           </div>
 
-          {/* How it Works Section */}
-          {/* <div className="mt-16">
-            <KeyFilesSection />
-          </div> */}
-
           {/* Footer */}
           <footer className="mt-16 pt-8 border-t border-white/10 text-center text-gray-400">
             <p className="mb-4">© 2026 Animeverse. All anime data sourced from AniList API.</p>
@@ -271,7 +389,7 @@ export default function Home() {
       </div>
 
       {/* Floating Chat Button */}
-      <FloatingChatButton />
+      <FloatingChatButton isAuthenticated={!!session} />
 
       {/* Add custom animations to global CSS */}
       <style jsx global>{`
