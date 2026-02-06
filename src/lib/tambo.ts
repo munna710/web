@@ -137,7 +137,7 @@ export const components: TamboComponent[] = [
 },
 {
   name: "AnimeRecommendationCard",
-  description: "Component for displaying anime recommendations from AniList",
+  description: "Displays recommended or similar anime when the user asks for suggestions or what to watch next or mood-based anime recommendations when the user describes their feelings or asks for anime for a specific mood",
   component: AnimeRecommendationGrid,
   propsSchema: z.object({
     // Accept the raw AniList response structure
@@ -193,7 +193,7 @@ export const components: TamboComponent[] = [
 },
 {
   name: "TrendingAnimeGrid",
-  description: "Trending anime grid with rank badges and visual effects",
+  description: "A component Trending anime grid with rank badges and visual effects",
   component: TrendingAnimeGrid,
   propsSchema: z.object({
     trendingList: z.array(z.object({
